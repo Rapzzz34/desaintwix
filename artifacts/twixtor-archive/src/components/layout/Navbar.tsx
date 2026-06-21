@@ -1,12 +1,19 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { LogOut, User, LayoutDashboard, Home, Film, Users, Heart, MessageSquare } from "lucide-react";
+import { LogOut, LayoutDashboard, Heart, MessageSquare, User, Film } from "lucide-react";
 import Dock from "@/components/Dock";
 import BubbleMenu from "@/components/BubbleMenu";
 import Lottie from "lottie-react";
 import searchAnim from "@assets/lottieflow-search-02-000000-easey_1781367392237.json";
 import { useState } from "react";
 import { DonationModal } from "@/components/DonationModal";
+import { useDayNight } from "@/hooks/useDayNight";
+import { motion, AnimatePresence } from "framer-motion";
+import sunImg from "@assets/sun_nobg.png";
+import moonImg from "@assets/moon_nobg.png";
+import homeIconImg from "@assets/home3d_nobg.png";
+import dividerImg from "@assets/divider_nobg.png";
+import glassImg from "@assets/5d83ffd5d53db8a708e4367241421001_1782029767906.jpg";
 
 function SearchIcon({ active }: { active: boolean }) {
   return (
@@ -23,6 +30,8 @@ export function Navbar() {
   const [location, setLocation] = useLocation();
   const { user, logout } = useAuth();
   const [donationOpen, setDonationOpen] = useState(false);
+  const tod = useDayNight();
+  const isNight = tod === "night";
 
   const navLinks = [
     { href: "/",       label: "Home"   },
@@ -37,7 +46,7 @@ export function Navbar() {
 
   const dockItems = [
     {
-      icon: <Home size={18} />,
+      icon: <img src={homeIconImg} alt="Home" style={{ width: 22, height: 22, objectFit: "contain" }} />,
       label: "Home",
       active: location === "/",
       onClick: () => setLocation("/"),
@@ -127,10 +136,9 @@ export function Navbar() {
 
   return (
     <>
-      {/* Top header */}
-      <header className="sticky top-0 z-50 w-full border-b border-white/[0.05] bg-black/80 backdrop-blur-xl">
+      {/* ─── Desktop Header ─── */}
+      <header className="hidden md:block sticky top-0 z-50 w-full border-b border-white/[0.05] bg-black/80 backdrop-blur-xl">
         <div className="container mx-auto flex h-13 items-center px-4 md:px-6">
-          {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
             <div className="flex flex-col leading-none">
               <span className="font-brand text-[15px] tracking-[0.12em] text-white group-hover:text-white/90 transition-colors">
@@ -140,7 +148,6 @@ export function Navbar() {
             </div>
           </Link>
 
-          {/* Desktop Nav */}
           <nav className="hidden md:flex ml-8 gap-1">
             {navLinks.map((link) => {
               const isActive = link.href === "/" ? location === "/" : location.startsWith(link.href);
@@ -163,7 +170,6 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Right side — desktop auth */}
           <div className="ml-auto flex items-center gap-1.5">
             <button
               onClick={() => setDonationOpen(true)}
@@ -223,12 +229,118 @@ export function Navbar() {
         </div>
       </header>
 
+      {/* ─── Mobile Header ─── */}
+      <header className="md:hidden sticky top-0 z-50 w-full">
+        {/* Main bar */}
+        <div
+          className="relative flex items-center justify-between px-4 pt-3 pb-2"
+          style={{
+            background: isNight
+              ? "rgba(0,0,0,0.88)"
+              : "rgba(8,6,18,0.85)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+          }}
+        >
+          {/* Left: Home icon glass button */}
+          <Link href="/">
+            <div
+              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform active:scale-90"
+              style={{
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.14)",
+                backdropFilter: "blur(12px)",
+              }}
+            >
+              <img
+                src={homeIconImg}
+                alt="Home"
+                className="w-7 h-7 object-contain"
+                style={{ filter: isNight ? "grayscale(1) brightness(1.4)" : "none" }}
+              />
+            </div>
+          </Link>
+
+          {/* Center: Pixel Sun / Moon — floats above the bar */}
+          <div
+            className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
+            style={{ top: "-18px" }}
+          >
+            <AnimatePresence mode="wait">
+              {!isNight ? (
+                <motion.div
+                  key="sun"
+                  initial={{ opacity: 0, y: -10, scale: 0.6 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.6 }}
+                  transition={{ duration: 0.55, ease: [0.34, 1.56, 0.64, 1] }}
+                >
+                  <img
+                    src={sunImg}
+                    alt="Sun"
+                    className="w-16 h-16 object-contain"
+                    style={{
+                      filter: "drop-shadow(0 0 14px rgba(255, 190, 50, 0.85)) drop-shadow(0 0 30px rgba(255,150,0,0.4))",
+                      imageRendering: "pixelated",
+                    }}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="moon"
+                  initial={{ opacity: 0, y: -10, scale: 0.6 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.6 }}
+                  transition={{ duration: 0.55, ease: [0.34, 1.56, 0.64, 1] }}
+                >
+                  <img
+                    src={moonImg}
+                    alt="Moon"
+                    className="w-16 h-16 object-contain"
+                    style={{
+                      filter: "drop-shadow(0 0 12px rgba(200,215,255,0.8)) drop-shadow(0 0 28px rgba(160,190,255,0.4))",
+                      imageRendering: "pixelated",
+                    }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Right: placeholder space so BubbleMenu aligns (it's fixed top-right) */}
+          <div className="w-10 h-10" />
+        </div>
+
+        {/* Decorative divider */}
+        <div
+          className="overflow-hidden flex items-center justify-center"
+          style={{
+            background: isNight
+              ? "rgba(0,0,0,0.88)"
+              : "rgba(8,6,18,0.85)",
+            height: 24,
+          }}
+        >
+          <img
+            src={dividerImg}
+            alt=""
+            className="w-full max-w-xs"
+            style={{
+              height: 20,
+              objectFit: "fill",
+              opacity: isNight ? 0.55 : 0.35,
+              filter: isNight ? "invert(1) brightness(1.5)" : "invert(1) brightness(0.7)",
+            }}
+          />
+        </div>
+      </header>
+
       {/* Mobile: BubbleMenu hamburger (top-right, fixed) */}
       <div className="md:hidden">
         <BubbleMenu
           hideLogo={true}
           useFixedPosition={true}
-          menuBg="rgba(12,12,18,0.88)"
+          menuBg={isNight ? "rgba(5,5,10,0.95)" : "rgba(12,12,18,0.88)"}
           menuContentColor="rgba(255,255,255,0.85)"
           menuAriaLabel="Open navigation"
           items={bubbleItems}
@@ -238,18 +350,47 @@ export function Navbar() {
         />
       </div>
 
-      {/* Mobile Bottom Dock */}
+      {/* Mobile Bottom Dock — glass background */}
       <div
-        className="md:hidden fixed bottom-0 left-0 right-0 z-[400] flex justify-center items-end"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[400] flex justify-center items-end overflow-hidden"
+        style={{
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
       >
-        <Dock
-          items={dockItems}
-          panelHeight={60}
-          baseItemSize={44}
-          magnification={58}
-          distance={120}
+        {/* Glass background image */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url(${glassImg})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            opacity: isNight ? 0.18 : 0.12,
+            filter: isNight ? "grayscale(1) brightness(0.8)" : "none",
+          }}
         />
+        {/* Overlay */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isNight
+              ? "rgba(0,0,0,0.75)"
+              : "rgba(6,4,16,0.70)",
+            backdropFilter: "blur(24px)",
+            WebkitBackdropFilter: "blur(24px)",
+            borderTop: isNight
+              ? "1px solid rgba(255,255,255,0.12)"
+              : "1px solid rgba(150,100,255,0.18)",
+          }}
+        />
+        <div className="relative z-10">
+          <Dock
+            items={dockItems}
+            panelHeight={60}
+            baseItemSize={44}
+            magnification={58}
+            distance={120}
+          />
+        </div>
       </div>
 
       {/* Donation Modal */}
