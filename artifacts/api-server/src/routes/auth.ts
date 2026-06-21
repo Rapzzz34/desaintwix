@@ -3,12 +3,14 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { randomUUID } from "crypto";
+import bcrypt from "bcryptjs";
 import { db, usersTable, accessCodesTable, userFollowsTable } from "@workspace/db";
 import { eq, and, or, gt, count } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { RegisterBody, LoginBody, VerifyAccessCodeBody } from "@workspace/api-zod";
 import { z } from "zod";
 import { supabaseAdmin, supabaseAnon } from "../lib/supabase";
+import { signLocalToken } from "../lib/localAuth";
 
 const router: IRouter = Router();
 
@@ -57,34 +59,52 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   if (existing) { res.status(400).json({ error: "Username already taken" }); return; }
 
   const email = `${username.toLowerCase()}@twixtor.app`;
+  let supabaseId: string | undefined;
 
-  const { data: supaData, error: supaError } = await supabaseAdmin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-  if (supaError || !supaData.user) {
-    res.status(400).json({ error: supaError?.message ?? "Registration failed" });
+  if (supabaseAdmin && supabaseAnon) {
+    const { data: supaData, error: supaError } = await supabaseAdmin.auth.admin.createUser({
+      email, password, email_confirm: true,
+    });
+    if (supaError || !supaData.user) {
+      res.status(400).json({ error: supaError?.message ?? "Registration failed" });
+      return;
+    }
+    supabaseId = supaData.user.id;
+
+    const { data: signInData, error: signInError } = await supabaseAnon.auth.signInWithPassword({ email, password });
+    if (signInError || !signInData.session) {
+      res.status(500).json({ error: "Account created but could not create session" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const [user] = await db.insert(usersTable).values({
+      supabaseId,
+      username,
+      passwordHash,
+      role: "user",
+      verified: false,
+    }).returning();
+
+    res.status(201).json({
+      user: { id: user.id, username: user.username, role: user.role, verified: user.verified, photoUrl: null, bio: null, createdAt: user.createdAt.toISOString(), followerCount: 0, followingCount: 0 },
+      token: signInData.session.access_token,
+    });
     return;
   }
 
+  const passwordHash = await bcrypt.hash(password, 12);
   const [user] = await db.insert(usersTable).values({
-    supabaseId: supaData.user.id,
     username,
-    passwordHash: "",
+    passwordHash,
     role: "user",
     verified: false,
   }).returning();
 
-  const { data: signInData, error: signInError } = await supabaseAnon.auth.signInWithPassword({ email, password });
-  if (signInError || !signInData.session) {
-    res.status(500).json({ error: "Account created but could not create session" });
-    return;
-  }
-
+  const token = signLocalToken({ userId: user.id, username: user.username, role: user.role });
   res.status(201).json({
     user: { id: user.id, username: user.username, role: user.role, verified: user.verified, photoUrl: null, bio: null, createdAt: user.createdAt.toISOString(), followerCount: 0, followingCount: 0 },
-    token: signInData.session.access_token,
+    token,
   });
 });
 
@@ -93,22 +113,28 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   const { username, password } = parsed.data;
 
-  const email = `${username.toLowerCase()}@twixtor.app`;
-
-  const { data: signInData, error: signInError } = await supabaseAnon.auth.signInWithPassword({ email, password });
-  if (signInError || !signInData.session) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
+  if (supabaseAnon) {
+    const email = `${username.toLowerCase()}@twixtor.app`;
+    const { data: signInData, error: signInError } = await supabaseAnon.auth.signInWithPassword({ email, password });
+    if (!signInError && signInData.session) {
+      const [user] = await db.select().from(usersTable).where(eq(usersTable.supabaseId, signInData.user.id));
+      if (user) {
+        const userWithCounts = await getUserWithCounts(user.id);
+        res.json({ user: userWithCounts, token: signInData.session.access_token });
+        return;
+      }
+    }
   }
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.supabaseId, signInData.user.id));
-  if (!user) {
-    res.status(401).json({ error: "User not found" });
-    return;
-  }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!user) { res.status(401).json({ error: "Invalid credentials" }); return; }
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) { res.status(401).json({ error: "Invalid credentials" }); return; }
 
   const userWithCounts = await getUserWithCounts(user.id);
-  res.json({ user: userWithCounts, token: signInData.session.access_token });
+  const token = signLocalToken({ userId: user.id, username: user.username, role: user.role });
+  res.json({ user: userWithCounts, token });
 });
 
 router.post("/auth/logout", async (_req, res): Promise<void> => {
@@ -127,23 +153,27 @@ router.post("/auth/change-credentials", requireAuth, async (req, res): Promise<v
   if (!newUsername && !newPassword) { res.status(400).json({ error: "Nothing to update" }); return; }
 
   const [adminUser] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id));
-  if (!adminUser || !adminUser.supabaseId) { res.status(400).json({ error: "Admin account not linked to auth" }); return; }
+  if (!adminUser) { res.status(400).json({ error: "Admin account not found" }); return; }
 
-  const updates: Record<string, string> = {};
+  const updates: Record<string, string | null> = {};
+
   if (newPassword) {
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(adminUser.supabaseId, { password: newPassword });
-    if (error) { res.status(400).json({ error: error.message }); return; }
-    const hash = await (await import("bcryptjs")).hash(newPassword, 12);
-    updates.passwordHash = hash;
+    if (supabaseAdmin && adminUser.supabaseId) {
+      await supabaseAdmin.auth.admin.updateUserById(adminUser.supabaseId, { password: newPassword });
+    }
+    updates.passwordHash = await bcrypt.hash(newPassword, 12);
   }
+
   if (newUsername && newUsername !== adminUser.username) {
     const [existing] = await db.select().from(usersTable).where(eq(usersTable.username, newUsername));
     if (existing) { res.status(400).json({ error: "Username sudah dipakai" }); return; }
-    const newEmail = `${newUsername.toLowerCase()}@twixtor.app`;
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(adminUser.supabaseId, { email: newEmail });
-    if (error) { res.status(400).json({ error: error.message }); return; }
+    if (supabaseAdmin && adminUser.supabaseId) {
+      const newEmail = `${newUsername.toLowerCase()}@twixtor.app`;
+      await supabaseAdmin.auth.admin.updateUserById(adminUser.supabaseId, { email: newEmail });
+    }
     updates.username = newUsername;
   }
+
   if (Object.keys(updates).length > 0) {
     await db.update(usersTable).set(updates as any).where(eq(usersTable.id, req.user!.id));
   }

@@ -11,36 +11,9 @@ import { getGetMeQueryKey } from "@workspace/api-client-react";
 
 const TEAM_PROFILES = [
   {
-    name: "Soo Hyun",
-    title: "Drama Editor",
-    handle: "soohyun",
-    avatarUrl: "/avatars/avatar1_nobg.png",
-    status: "Online",
-    innerGradient: "linear-gradient(145deg, rgba(8,8,18,0.96) 0%, rgba(15,15,30,0.90) 100%)",
-    behindGlowColor: "rgba(200, 220, 255, 0.25)",
-  },
-  {
-    name: "Ji Yeon",
-    title: "Content Curator",
-    handle: "jiyeon",
-    avatarUrl: "/avatars/avatar2_nobg.png",
-    status: "Online",
-    innerGradient: "linear-gradient(145deg, rgba(8,8,18,0.96) 0%, rgba(12,12,24,0.92) 100%)",
-    behindGlowColor: "rgba(220, 200, 255, 0.25)",
-  },
-  {
-    name: "Kang Min",
-    title: "Clip Uploader",
-    handle: "kangmin",
-    avatarUrl: "/avatars/avatar3_nobg.png",
-    status: "Offline",
-    innerGradient: "linear-gradient(145deg, rgba(6,6,16,0.97) 0%, rgba(14,14,28,0.90) 100%)",
-    behindGlowColor: "rgba(180, 200, 255, 0.2)",
-  },
-  {
-    name: "Yoo Joon",
+    name: "Rapp",
     title: "Archive Manager",
-    handle: "yoojoon",
+    handle: "rapp",
     avatarUrl: "/avatars/avatar4_nobg.png",
     status: "Online",
     innerGradient: "linear-gradient(145deg, rgba(8,8,18,0.96) 0%, rgba(16,16,30,0.88) 100%)",
@@ -250,22 +223,26 @@ export default function Profile() {
             />
           </div>
 
-          <div className="flex flex-wrap justify-center gap-8">
+          <div
+            className="flex gap-8 overflow-x-auto pb-4"
+            style={{ scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" }}
+          >
             {TEAM_PROFILES.map((profile) => (
-              <ProfileCard
-                key={profile.handle}
-                name={profile.name}
-                title={profile.title}
-                handle={profile.handle}
-                avatarUrl={profile.avatarUrl}
-                status={profile.status}
-                innerGradient={profile.innerGradient}
-                behindGlowColor={profile.behindGlowColor}
-                behindGlowEnabled
-                enableTilt
-                showUserInfo
-                contactText="Follow"
-              />
+              <div key={profile.handle} style={{ scrollSnapAlign: "center", flexShrink: 0 }}>
+                <ProfileCard
+                  name={profile.name}
+                  title={profile.title}
+                  handle={profile.handle}
+                  avatarUrl={profile.avatarUrl}
+                  status={profile.status}
+                  innerGradient={profile.innerGradient}
+                  behindGlowColor={profile.behindGlowColor}
+                  behindGlowEnabled
+                  enableTilt
+                  showUserInfo
+                  contactText="Follow"
+                />
+              </div>
             ))}
           </div>
         </div>

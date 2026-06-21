@@ -6,8 +6,8 @@ import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { FileUploader } from "@/components/FileUploader";
 import { Link, useLocation } from "wouter";
-import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Check, ChevronLeft, Film, Star } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Pencil, Trash2, Check, ChevronLeft, Film, Star, Upload, Loader2, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,6 +55,12 @@ export default function AdminVideos() {
   const [form, setForm] = useState<VideoForm>(emptyForm);
   const [page, setPage] = useState(1);
   const [uploadMode, setUploadMode] = useState<UploadMode>("drama");
+  const [showBulk, setShowBulk] = useState(false);
+  const bulkFileRef = useRef<HTMLInputElement>(null);
+  const [bulkFiles, setBulkFiles] = useState<File[]>([]);
+  const [bulkMeta, setBulkMeta] = useState<{ dramaId?: number; actorId?: number; type: "slomo" | "non_slomo"; status: string; uploadMode: UploadMode }>({ type: "slomo", status: "draft", uploadMode: "drama" });
+  const [bulkProgress, setBulkProgress] = useState<{ name: string; state: "pending" | "uploading" | "done" | "error"; progress: number; url?: string }[]>([]);
+  const [bulkRunning, setBulkRunning] = useState(false);
 
   const { data } = useListVideos(
     { search: search || undefined, status: status === "all" ? undefined : status, page, limit: 20 },
@@ -160,6 +166,69 @@ export default function AdminVideos() {
     toast({ title: `${action} applied to ${selected.size} videos` });
   }
 
+  function openBulk() {
+    setBulkFiles([]);
+    setBulkProgress([]);
+    setBulkMeta({ type: "slomo", status: "draft", uploadMode: "drama" });
+    setBulkRunning(false);
+    setShowBulk(true);
+  }
+
+  async function runBulkUpload() {
+    if (bulkFiles.length === 0) return;
+    setBulkRunning(true);
+    const token = localStorage.getItem("twixtor_token");
+
+    for (let i = 0; i < bulkFiles.length; i++) {
+      const file = bulkFiles[i];
+      setBulkProgress((prev) => prev.map((p, idx) => idx === i ? { ...p, state: "uploading" } : p));
+
+      try {
+        const url = await new Promise<string>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          const fd = new FormData();
+          fd.append("file", file);
+          xhr.open("POST", "/api/uploads");
+          xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              const pct = Math.round((e.loaded / e.total) * 100);
+              setBulkProgress((prev) => prev.map((p, idx) => idx === i ? { ...p, progress: pct } : p));
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve(JSON.parse(xhr.responseText).url);
+            } else reject(new Error("Upload gagal"));
+          };
+          xhr.onerror = () => reject(new Error("Koneksi gagal"));
+          xhr.send(fd);
+        });
+
+        const title = file.name.replace(/\.[^.]+$/, "");
+        await createVideo.mutateAsync({
+          data: {
+            title,
+            type: bulkMeta.type as any,
+            status: bulkMeta.status as any,
+            dramaId: bulkMeta.uploadMode === "drama" ? bulkMeta.dramaId : undefined,
+            actorId: bulkMeta.actorId,
+            videoUrl: url,
+            tags: [],
+          },
+        });
+
+        setBulkProgress((prev) => prev.map((p, idx) => idx === i ? { ...p, state: "done", progress: 100, url } : p));
+      } catch {
+        setBulkProgress((prev) => prev.map((p, idx) => idx === i ? { ...p, state: "error" } : p));
+      }
+    }
+
+    setBulkRunning(false);
+    invalidate();
+    toast({ title: `Bulk upload selesai!`, description: `${bulkFiles.length} clip diproses.` });
+  }
+
   function toggleSelect(id: number) {
     setSelected((prev) => {
       const n = new Set(prev);
@@ -177,6 +246,9 @@ export default function AdminVideos() {
         <div className="flex items-center gap-3 mb-6">
           <Link href="/admin" className="text-white/40 hover:text-white"><ChevronLeft className="h-5 w-5" /></Link>
           <h1 className="text-2xl font-bold text-white flex-1">Video Management</h1>
+          <Button variant="outline" onClick={openBulk} className="border-white/20 text-white hover:bg-white/10">
+            <Upload className="h-4 w-4 mr-2" />Bulk Upload
+          </Button>
           <Button onClick={openAdd} className="bg-primary hover:bg-primary/90">
             <Plus className="h-4 w-4 mr-2" />Add
           </Button>
@@ -303,6 +375,145 @@ export default function AdminVideos() {
           )}
         </div>
       </main>
+
+      {/* Bulk Upload Dialog */}
+      <Dialog open={showBulk} onOpenChange={(o) => { if (!bulkRunning) setShowBulk(o); }}>
+        <DialogContent className="glass-panel border-white/10 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <Upload className="h-5 w-5" />Bulk Upload Clips
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* Mode */}
+          <div className="flex gap-2 mb-2">
+            <button
+              onClick={() => setBulkMeta((m) => ({ ...m, uploadMode: "drama", dramaId: undefined, actorId: undefined }))}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold border transition-all ${bulkMeta.uploadMode === "drama" ? "bg-primary/20 border-primary/60 text-primary" : "border-white/10 text-white/40 hover:text-white"}`}
+            >
+              <Film className="h-4 w-4" />Drama Clip
+            </button>
+            <button
+              onClick={() => setBulkMeta((m) => ({ ...m, uploadMode: "solo", dramaId: undefined }))}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold border transition-all ${bulkMeta.uploadMode === "solo" ? "bg-primary/20 border-primary/60 text-primary" : "border-white/10 text-white/40 hover:text-white"}`}
+            >
+              <Star className="h-4 w-4" />Solo Artist
+            </button>
+          </div>
+
+          {/* Common metadata */}
+          <div className="grid grid-cols-2 gap-3">
+            {bulkMeta.uploadMode === "drama" && (
+              <div>
+                <label className="text-xs text-white/50 mb-1 block">Drama</label>
+                <Select value={bulkMeta.dramaId?.toString() ?? "none"} onValueChange={(v) => setBulkMeta((m) => ({ ...m, dramaId: v !== "none" ? Number(v) : undefined, actorId: undefined }))}>
+                  <SelectTrigger className="bg-black/40 border-white/10 text-white"><SelectValue placeholder="Pilih drama" /></SelectTrigger>
+                  <SelectContent className="bg-black/90 border-white/10 text-white">
+                    <SelectItem value="none">— Tanpa drama —</SelectItem>
+                    {dramas?.dramas.map((d) => <SelectItem key={d.id} value={d.id.toString()}>{d.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div>
+              <label className="text-xs text-white/50 mb-1 block">Aktor {bulkMeta.uploadMode === "drama" ? "(opsional)" : "*"}</label>
+              <Select value={bulkMeta.actorId?.toString() ?? "none"} onValueChange={(v) => setBulkMeta((m) => ({ ...m, actorId: v !== "none" ? Number(v) : undefined }))}>
+                <SelectTrigger className="bg-black/40 border-white/10 text-white"><SelectValue placeholder="Pilih aktor" /></SelectTrigger>
+                <SelectContent className="bg-black/90 border-white/10 text-white">
+                  <SelectItem value="none">— None —</SelectItem>
+                  {(bulkMeta.uploadMode === "drama" ? dramaActors?.actors : soloActors?.actors)?.map((a) => <SelectItem key={a.id} value={a.id.toString()}>{a.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs text-white/50 mb-1 block">Type</label>
+              <Select value={bulkMeta.type} onValueChange={(v) => setBulkMeta((m) => ({ ...m, type: v as any }))}>
+                <SelectTrigger className="bg-black/40 border-white/10 text-white"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-black/90 border-white/10 text-white">
+                  <SelectItem value="slomo">Slomo</SelectItem>
+                  <SelectItem value="non_slomo">Non Slomo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs text-white/50 mb-1 block">Status awal</label>
+              <Select value={bulkMeta.status} onValueChange={(v) => setBulkMeta((m) => ({ ...m, status: v }))}>
+                <SelectTrigger className="bg-black/40 border-white/10 text-white"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-black/90 border-white/10 text-white">
+                  {["draft", "published", "hidden"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* File picker */}
+          <div
+            className="mt-2 border-2 border-dashed border-white/15 rounded-xl p-6 text-center cursor-pointer hover:border-white/30 transition-colors"
+            onClick={() => !bulkRunning && bulkFileRef.current?.click()}
+          >
+            <Upload className="h-8 w-8 text-white/30 mx-auto mb-2" />
+            <p className="text-sm text-white/50">
+              {bulkFiles.length > 0
+                ? `${bulkFiles.length} file dipilih`
+                : "Klik atau drag untuk pilih banyak video sekaligus"}
+            </p>
+            <p className="text-xs text-white/25 mt-1">mp4, webm, mov — bisa pilih banyak sekaligus</p>
+          </div>
+          <input
+            ref={bulkFileRef}
+            type="file"
+            accept="video/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              setBulkFiles(files);
+              setBulkProgress(files.map((f) => ({ name: f.name, state: "pending", progress: 0 })));
+            }}
+          />
+
+          {/* Progress list */}
+          {bulkProgress.length > 0 && (
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {bulkProgress.map((item, i) => (
+                <div key={i} className="flex items-center gap-3 bg-white/5 rounded-lg px-3 py-2">
+                  {item.state === "pending" && <div className="w-4 h-4 rounded-full border border-white/20 flex-shrink-0" />}
+                  {item.state === "uploading" && <Loader2 className="w-4 h-4 text-primary animate-spin flex-shrink-0" />}
+                  {item.state === "done" && <CheckCircle2 className="w-4 h-4 text-green-400 flex-shrink-0" />}
+                  {item.state === "error" && <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-white truncate">{item.name}</p>
+                    {item.state === "uploading" && (
+                      <div className="w-full bg-white/10 rounded-full h-1 mt-1">
+                        <div className="bg-primary h-1 rounded-full transition-all" style={{ width: `${item.progress}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-xs text-white/40 flex-shrink-0">
+                    {item.state === "pending" && "Menunggu"}
+                    {item.state === "uploading" && `${item.progress}%`}
+                    {item.state === "done" && "✓ Selesai"}
+                    {item.state === "error" && "✗ Gagal"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-2 mt-2">
+            <Button
+              onClick={runBulkUpload}
+              disabled={bulkFiles.length === 0 || bulkRunning}
+              className="flex-1 bg-primary hover:bg-primary/90"
+            >
+              {bulkRunning ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Mengupload...</> : <><Upload className="h-4 w-4 mr-2" />Mulai Upload {bulkFiles.length > 0 ? `(${bulkFiles.length} file)` : ""}</>}
+            </Button>
+            <Button variant="outline" onClick={() => setShowBulk(false)} disabled={bulkRunning} className="border-white/20 text-white hover:bg-white/10">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="glass-panel border-white/10 text-white max-w-2xl max-h-[90vh] overflow-y-auto">

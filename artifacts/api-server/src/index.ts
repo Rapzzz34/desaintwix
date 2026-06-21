@@ -20,6 +20,8 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function ensureSupabaseUser(email: string, password: string): Promise<string | null> {
+  if (!supabaseAdmin || !supabaseAnon) return null;
+
   const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
     email,
     password,
@@ -53,7 +55,7 @@ async function seedAdminUser() {
         verified: true,
       });
       logger.info({ username: adminUsername }, "Admin user seeded — login with the default credentials");
-    } else if (!existing.supabaseId) {
+    } else if (!existing.supabaseId && supabaseAdmin) {
       const supabaseId = await ensureSupabaseUser(adminEmail, adminPassword);
       if (supabaseId) {
         await db.update(usersTable).set({ supabaseId }).where(eq(usersTable.id, existing.id));

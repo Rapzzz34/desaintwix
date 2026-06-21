@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { verifyLocalToken } from "../lib/localAuth";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -19,17 +20,23 @@ export async function requireAuth(
 
   const token = authHeader.slice(7);
 
-  const {
-    data: { user },
-    error,
-  } = await supabaseAdmin.auth.getUser(token);
+  if (supabaseAdmin) {
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+    if (!error && user) {
+      req.userId = user.id;
+      req.userEmail = user.email;
+      next();
+      return;
+    }
+  }
 
-  if (error || !user) {
-    res.status(401).json({ error: "Invalid or expired token" });
+  const payload = verifyLocalToken(token);
+  if (payload) {
+    req.userId = String(payload.userId);
+    req.userEmail = `${payload.username}@twixtor.app`;
+    next();
     return;
   }
 
-  req.userId = user.id;
-  req.userEmail = user.email;
-  next();
+  res.status(401).json({ error: "Invalid or expired token" });
 }

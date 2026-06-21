@@ -2,6 +2,7 @@ import { type Request, type Response, type NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { supabaseAdmin } from "../lib/supabase";
+import { verifyLocalToken } from "../lib/localAuth";
 
 export interface AuthUser {
   id: number;
@@ -18,6 +19,28 @@ declare global {
   }
 }
 
+async function resolveUser(token: string): Promise<AuthUser | null> {
+  if (supabaseAdmin) {
+    try {
+      const { data: { user: supaUser }, error } = await supabaseAdmin.auth.getUser(token);
+      if (!error && supaUser) {
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.supabaseId, supaUser.id));
+        if (user) return { id: user.id, username: user.username, role: user.role, verified: user.verified };
+      }
+    } catch {
+      // fall through to local token check
+    }
+  }
+
+  const payload = verifyLocalToken(token);
+  if (payload) {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
+    if (user) return { id: user.id, username: user.username, role: user.role, verified: user.verified };
+  }
+
+  return null;
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
@@ -27,17 +50,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   const token = authHeader.slice(7);
   try {
-    const { data: { user: supaUser }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !supaUser) {
+    const user = await resolveUser(token);
+    if (!user) {
       res.status(401).json({ error: "Invalid token" });
       return;
     }
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.supabaseId, supaUser.id));
-    if (!user) {
-      res.status(401).json({ error: "User not found" });
-      return;
-    }
-    req.user = { id: user.id, username: user.username, role: user.role, verified: user.verified };
+    req.user = user;
     next();
   } catch {
     res.status(401).json({ error: "Invalid token" });
@@ -53,13 +71,8 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
 
   const token = authHeader.slice(7);
   try {
-    const { data: { user: supaUser }, error } = await supabaseAdmin.auth.getUser(token);
-    if (!error && supaUser) {
-      const [user] = await db.select().from(usersTable).where(eq(usersTable.supabaseId, supaUser.id));
-      if (user) {
-        req.user = { id: user.id, username: user.username, role: user.role, verified: user.verified };
-      }
-    }
+    const user = await resolveUser(token);
+    if (user) req.user = user;
   } catch {
     // ignore
   }
