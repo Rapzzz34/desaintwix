@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { LogOut, LayoutDashboard, Heart, MessageSquare, User, Film } from "lucide-react";
+import { LogOut, LayoutDashboard, Heart, MessageSquare, User, Film, FolderOpen } from "lucide-react";
 import Dock from "@/components/Dock";
 import BubbleMenu from "@/components/BubbleMenu";
 import Lottie from "lottie-react";
@@ -52,10 +52,10 @@ export function Navbar() {
       onClick: () => setLocation("/"),
     },
     {
-      icon: <Film size={18} />,
-      label: "Browse",
-      active: location.startsWith("/videos"),
-      onClick: () => setLocation("/videos"),
+      icon: <FolderOpen size={18} />,
+      label: "Kategori",
+      active: location.startsWith("/dramas"),
+      onClick: () => setLocation("/dramas"),
     },
     {
       icon: <SearchIcon active={isSearchActive} />,
@@ -231,105 +231,99 @@ export function Navbar() {
 
       {/* ─── Mobile Header ─── */}
       <header className="md:hidden sticky top-0 z-50 w-full">
-        {/* Main bar */}
+        {/* Main bar — 3-column flex, no absolute positioning */}
         <div
-          className="relative flex items-center justify-between px-4 pt-3 pb-2"
+          className="flex items-center px-4 py-2"
           style={{
-            background: isNight
-              ? "rgba(0,0,0,0.88)"
-              : "rgba(8,6,18,0.85)",
+            background: isNight ? "rgba(0,0,0,0.92)" : "rgba(8,6,18,0.88)",
             backdropFilter: "blur(20px)",
             WebkitBackdropFilter: "blur(20px)",
           }}
         >
-          {/* Left: Home icon glass button */}
-          <Link href="/">
+          {/* Left: Home icon */}
+          <Link href="/" className="flex-shrink-0">
             <div
               className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform active:scale-90"
               style={{
                 background: "rgba(255,255,255,0.08)",
                 border: "1px solid rgba(255,255,255,0.14)",
-                backdropFilter: "blur(12px)",
               }}
             >
               <img
                 src={homeIconImg}
                 alt="Home"
-                className="w-7 h-7 object-contain"
-                style={{ filter: isNight ? "grayscale(1) brightness(1.4)" : "none" }}
+                style={{ width: 26, height: 26, objectFit: "contain", filter: isNight ? "grayscale(1) brightness(1.4)" : "none" }}
               />
             </div>
           </Link>
 
-          {/* Center: Pixel Sun / Moon — floats above the bar */}
-          <div
-            className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
-            style={{ top: "-18px" }}
-          >
+          {/* Center: Sun / Moon (inline, no absolute) */}
+          <div className="flex-1 flex items-center justify-center">
             <AnimatePresence mode="wait">
               {!isNight ? (
-                <motion.div
+                <motion.img
                   key="sun"
-                  initial={{ opacity: 0, y: -10, scale: 0.6 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -10, scale: 0.6 }}
+                  src={sunImg}
+                  alt="Sun"
+                  initial={{ opacity: 0, scale: 0.5, rotate: -30 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  exit={{ opacity: 0, scale: 0.5, rotate: 30 }}
                   transition={{ duration: 0.55, ease: [0.34, 1.56, 0.64, 1] }}
-                >
-                  <img
-                    src={sunImg}
-                    alt="Sun"
-                    className="w-16 h-16 object-contain"
-                    style={{
-                      filter: "drop-shadow(0 0 14px rgba(255, 190, 50, 0.85)) drop-shadow(0 0 30px rgba(255,150,0,0.4))",
-                      imageRendering: "pixelated",
-                    }}
-                  />
-                </motion.div>
+                  style={{
+                    width: 52, height: 52,
+                    objectFit: "contain",
+                    imageRendering: "pixelated",
+                    filter: "drop-shadow(0 0 16px rgba(255,200,50,1)) drop-shadow(0 0 28px rgba(255,140,0,0.5))",
+                  }}
+                />
               ) : (
-                <motion.div
+                <motion.img
                   key="moon"
-                  initial={{ opacity: 0, y: -10, scale: 0.6 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -10, scale: 0.6 }}
+                  src={moonImg}
+                  alt="Moon"
+                  initial={{ opacity: 0, scale: 0.5, rotate: 30 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  exit={{ opacity: 0, scale: 0.5, rotate: -30 }}
                   transition={{ duration: 0.55, ease: [0.34, 1.56, 0.64, 1] }}
-                >
-                  <img
-                    src={moonImg}
-                    alt="Moon"
-                    className="w-16 h-16 object-contain"
-                    style={{
-                      filter: "drop-shadow(0 0 12px rgba(200,215,255,0.8)) drop-shadow(0 0 28px rgba(160,190,255,0.4))",
-                      imageRendering: "pixelated",
-                    }}
-                  />
-                </motion.div>
+                  style={{
+                    width: 52, height: 52,
+                    objectFit: "contain",
+                    imageRendering: "pixelated",
+                    filter: "drop-shadow(0 0 14px rgba(210,225,255,1)) drop-shadow(0 0 26px rgba(160,190,255,0.5))",
+                  }}
+                />
               )}
             </AnimatePresence>
           </div>
 
-          {/* Right: placeholder space so BubbleMenu aligns (it's fixed top-right) */}
-          <div className="w-10 h-10" />
+          {/* Right: spacer aligning with fixed BubbleMenu */}
+          <div className="flex-shrink-0 w-10 h-10" />
         </div>
 
-        {/* Decorative divider */}
+        {/* Decorative divider — crop to center 28px to remove transparent padding */}
         <div
-          className="overflow-hidden flex items-center justify-center"
           style={{
-            background: isNight
-              ? "rgba(0,0,0,0.88)"
-              : "rgba(8,6,18,0.85)",
-            height: 24,
+            background: isNight ? "rgba(0,0,0,0.92)" : "rgba(8,6,18,0.88)",
+            height: 28,
+            overflow: "hidden",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
           <img
             src={dividerImg}
             alt=""
-            className="w-full max-w-xs"
             style={{
-              height: 20,
-              objectFit: "fill",
-              opacity: isNight ? 0.55 : 0.35,
-              filter: isNight ? "invert(1) brightness(1.5)" : "invert(1) brightness(0.7)",
+              width: 300,
+              height: 28,
+              objectFit: "cover",
+              objectPosition: "center center",
+              display: "block",
+              opacity: isNight ? 0.65 : 0.5,
+              filter: isNight
+                ? "invert(1) brightness(2.5)"
+                : "invert(1) sepia(1) hue-rotate(255deg) saturate(1.8) brightness(0.85)",
             }}
           />
         </div>
@@ -350,46 +344,77 @@ export function Navbar() {
         />
       </div>
 
-      {/* Mobile Bottom Dock — glass background */}
+      {/* Mobile Bottom Dock — full glass background bar */}
       <div
-        className="md:hidden fixed bottom-0 left-0 right-0 z-[400] flex justify-center items-end overflow-hidden"
-        style={{
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[400]"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        {/* Glass background image */}
+        {/* Glass image layer */}
         <div
           className="absolute inset-0"
           style={{
             backgroundImage: `url(${glassImg})`,
             backgroundSize: "cover",
-            backgroundPosition: "center",
-            opacity: isNight ? 0.18 : 0.12,
-            filter: isNight ? "grayscale(1) brightness(0.8)" : "none",
+            backgroundPosition: "center top",
+            filter: isNight ? "grayscale(1) brightness(0.5)" : "brightness(0.35) saturate(1.4)",
           }}
         />
-        {/* Overlay */}
+        {/* Blur overlay */}
         <div
           className="absolute inset-0"
           style={{
             background: isNight
-              ? "rgba(0,0,0,0.75)"
-              : "rgba(6,4,16,0.70)",
-            backdropFilter: "blur(24px)",
-            WebkitBackdropFilter: "blur(24px)",
+              ? "rgba(0,0,0,0.60)"
+              : "rgba(10,6,28,0.55)",
+            backdropFilter: "blur(22px)",
+            WebkitBackdropFilter: "blur(22px)",
             borderTop: isNight
-              ? "1px solid rgba(255,255,255,0.12)"
-              : "1px solid rgba(150,100,255,0.18)",
+              ? "1px solid rgba(255,255,255,0.14)"
+              : "1px solid rgba(168,85,247,0.25)",
           }}
         />
-        <div className="relative z-10">
-          <Dock
-            items={dockItems}
-            panelHeight={60}
-            baseItemSize={44}
-            magnification={58}
-            distance={120}
-          />
+
+        {/* Custom nav items (no Dock component, so glass shows through) */}
+        <div
+          className="relative z-10 flex justify-around items-center"
+          style={{ height: 64, paddingBottom: 6 }}
+        >
+          {dockItems.map((item, i) => (
+            <button
+              key={i}
+              onClick={item.onClick}
+              className="flex flex-col items-center gap-1 px-2 py-1 rounded-xl transition-all active:scale-90"
+              style={{
+                minWidth: 52,
+                background: item.active
+                  ? isNight ? "rgba(255,255,255,0.12)" : "rgba(168,85,247,0.18)"
+                  : "transparent",
+                border: item.active
+                  ? isNight ? "1px solid rgba(255,255,255,0.18)" : "1px solid rgba(168,85,247,0.3)"
+                  : "1px solid transparent",
+              }}
+            >
+              <div
+                style={{
+                  color: item.active
+                    ? isNight ? "#fff" : "#c084fc"
+                    : isNight ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.5)",
+                }}
+              >
+                {item.icon}
+              </div>
+              <span
+                className="text-[9px] font-semibold tracking-wide"
+                style={{
+                  color: item.active
+                    ? isNight ? "#fff" : "#c084fc"
+                    : isNight ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.4)",
+                }}
+              >
+                {item.label}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 

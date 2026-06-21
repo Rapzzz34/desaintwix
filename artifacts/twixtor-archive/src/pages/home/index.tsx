@@ -73,36 +73,53 @@ export default function Home() {
 
       <main className="container mx-auto px-4 md:px-6 py-6 md:py-8">
 
-        {/* ── Hero ── */}
-        <div className="mb-6">
-          <HandWrittenTitle title="TWIXTOR" subtitle="Archive" />
+        {/* ── Hero ── Logo kiri, Stats + CardSwap kanan ── */}
+        <div className="mb-6 flex items-start justify-between gap-2 overflow-hidden">
 
-          {/* Stats + CardSwap row */}
-          <div className="flex items-start justify-between gap-3 -mt-2">
+          {/* Left: TWIXTOR title */}
+          <div className="flex-1 min-w-0 flex flex-col justify-center py-3">
+            {/* Mobile: compact inline title */}
+            <div className="md:hidden overflow-hidden">
+              <h1
+                className="font-brand text-white leading-none tracking-[0.06em]"
+                style={{ fontSize: "clamp(1.8rem, 9.5vw, 2.8rem)" }}
+              >
+                TWIXTOR
+              </h1>
+              <p className="font-accent text-white/30 text-[10px] tracking-[0.3em] mt-1">
+                Archive
+              </p>
+            </div>
+            {/* Desktop: animated title */}
+            <div className="hidden md:block">
+              <HandWrittenTitle title="TWIXTOR" subtitle="Archive" />
+            </div>
+          </div>
 
-            {/* Stats — stacked glass cards matching mockup */}
+          {/* Right: Stats cards stacked + CardSwap below */}
+          <div className="flex-shrink-0 flex flex-col items-end gap-2">
+            {/* Stats */}
             {stats && (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 {[
-                  { icon: <Film className="h-3.5 w-3.5" />, label: "TOTAL DRAMAS", value: stats.totalDramas },
-                  { icon: <Users className="h-3.5 w-3.5" />, label: "TOTAL ACTOR", value: stats.totalActors },
-                  { icon: <Play className="h-3.5 w-3.5" />, label: "TOTAL CLIPS", value: stats.totalVideos },
+                  { icon: <Film className="h-3 w-3" />, label: "DRAMAS", value: stats.totalDramas },
+                  { icon: <Users className="h-3 w-3" />, label: "ACTORS", value: stats.totalActors },
+                  { icon: <Play className="h-3 w-3" />, label: "CLIPS", value: stats.totalVideos },
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="flex items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-700"
+                    className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 transition-colors duration-700"
                     style={{
                       background: isNight ? nightStatBg : dayStatBg,
                       border: `1px solid ${isNight ? nightStatBorder : "rgba(150,100,255,0.18)"}`,
                       backdropFilter: "blur(12px)",
+                      minWidth: 130,
                     }}
                   >
                     <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
                       style={{
-                        background: isNight
-                          ? "rgba(255,255,255,0.07)"
-                          : "rgba(168,85,247,0.15)",
+                        background: isNight ? "rgba(255,255,255,0.07)" : "rgba(168,85,247,0.15)",
                         color: isNight ? "rgba(255,255,255,0.5)" : "rgba(192,132,252,0.8)",
                         border: `1px solid ${isNight ? "rgba(255,255,255,0.08)" : "rgba(168,85,247,0.2)"}`,
                       }}
@@ -111,7 +128,7 @@ export default function Home() {
                     </div>
                     <div>
                       <p
-                        className="text-[8px] font-semibold uppercase tracking-widest mb-0.5"
+                        className="text-[7px] font-semibold uppercase tracking-widest mb-0.5"
                         style={{ color: isNight ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.3)" }}
                       >
                         {stat.label}
@@ -119,7 +136,7 @@ export default function Home() {
                       <Counter
                         value={stat.value}
                         places={[100, 10, 1]}
-                        fontSize={14}
+                        fontSize={13}
                         padding={1}
                         gap={1}
                         textColor={isNight ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.9)"}
@@ -132,14 +149,14 @@ export default function Home() {
               </div>
             )}
 
-            {/* CardSwap poster stack */}
+            {/* CardSwap poster stack — hidden on mobile to keep hero compact */}
             {featuredDramas.length >= 2 && (
-              <div className="flex-shrink-0" style={{ width: 112, height: 158, position: "relative" }}>
+              <div className="hidden md:block flex-shrink-0" style={{ width: 108, height: 150, position: "relative" }}>
                 <CardSwap
-                  width={100}
-                  height={140}
-                  cardDistance={22}
-                  verticalDistance={28}
+                  width={96}
+                  height={134}
+                  cardDistance={20}
+                  verticalDistance={26}
                   delay={4000}
                   pauseOnHover
                   skewAmount={4}
@@ -159,8 +176,8 @@ export default function Home() {
                         />
                       ) : (
                         <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "12px", gap: "6px" }}>
-                          <Film style={{ width: 22, height: 22, color: "rgba(255,255,255,0.2)" }} />
-                          <span style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textAlign: "center", lineHeight: 1.3 }}>{drama.name}</span>
+                          <Film style={{ width: 20, height: 20, color: "rgba(255,255,255,0.2)" }} />
+                          <span style={{ fontSize: 9, color: "rgba(255,255,255,0.5)", textAlign: "center", lineHeight: 1.3 }}>{drama.name}</span>
                         </div>
                       )}
                     </Card>
